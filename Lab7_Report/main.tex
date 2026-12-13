@@ -1,0 +1,1057 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---------------------------------------------------------------
+% Packages
+% ---------------------------------------------------------------
+\usepackage[utf8]{vietnam}
+\usepackage[a4paper,left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black}
+
+% ---------------------------------------------------------------
+% Header / footer
+% ---------------------------------------------------------------
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Digital Signal Processing}
+\chead{HK261}
+\rhead{CO2036}
+\rfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ---------------------------------------------------------------
+% Scilab listing style
+% ---------------------------------------------------------------
+\lstdefinelanguage{Scilab}{
+  morekeywords={function,endfunction,if,then,else,elseif,end,for,while,do,
+                break,continue,return,select,case},
+  morekeywords=[2]{error,disp,mprintf,zeros,ones,length,modulo,fft,ifft,conv,
+                   convol,clean,exp,abs,real,imag,conj,max,min,find,rand,
+                   matrix,isreal,nextpow2,size,string,sin,cos,plot,plot2d,
+                   plot2d3,xtitle,legend,xgrid,scf,clf,subplot,gca,gce,tic,
+                   toc,color,tlist},
+  sensitive=true,
+  morecomment=[l]{//},
+  morestring=[b]"
+}
+\lstset{
+  language=Scilab,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue},
+  keywordstyle=[2]\color{blue!60!black},
+  commentstyle=\color{green!50!black},
+  stringstyle=\color{red},
+  numbers=left,
+  numberstyle=\tiny,
+  numbersep=9pt,
+  frame=single,
+  breaklines=true,
+  showstringspaces=true,
+  tabsize=4,
+  captionpos=t,
+  xleftmargin=1.5em,
+  framexleftmargin=0pt,
+  framesep=4pt
+}
+
+% ---------------------------------------------------------------
+% Helpers
+% ---------------------------------------------------------------
+\newcommand{\step}[1]{\par\medskip\noindent\textbf{#1}\par\smallskip}
+\newcommand{\figbox}[2][0.85]{%
+  \fcolorbox{cyan}{white}{\includegraphics[width=#1\linewidth]{#2}}}
+\newenvironment{problem}{\begin{quote}\itshape}{\end{quote}}
+\newcommand{\Wn}[1]{W_{#1}}
+\AtBeginDocument{\renewcommand{\figurename}{Figure}\renewcommand{\tablename}{Table}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\headheight}{15pt}
+\setlength{\emergencystretch}{2em}
+
+\begin{document}
+
+% ---------------------------------------------------------------
+% Title
+% ---------------------------------------------------------------
+\begin{center}
+  {\Large\bfseries DIGITAL SIGNAL PROCESSING PRACTICE}\\[10pt]
+  {\large Đào Hữu Vinh - 2453418}\\[4pt]
+  {\large Cao Thiên - 2453192}\\[8pt]
+  13/12/2026
+\end{center}
+
+\section*{Overview}
+This report presents the analytical solutions and the Scilab implementation of the
+Discrete Fourier Transform (DFT) exercises for Lab 7 (CO2036). The work covers two
+main parts:
+\begin{itemize}
+  \item \textbf{Theoretical Analysis:} Hand computation of the DFT of short sequences,
+        use of the DFT properties (conjugate symmetry, circular frequency shift) to
+        find unknown DFT coefficients, circular convolution by hand, and the DFT of a
+        sampled sinusoid.
+  \item \textbf{Scilab Implementation:} Verification of every hand result with
+        \texttt{fft}/\texttt{ifft}, two functions for circular convolution (direct and
+        DFT-based), an FFT-based linear convolution with zero-padding, and an analysis
+        of the correctness and computational cost of four convolution methods.
+\end{itemize}
+
+\section{Introduction}
+\begin{itemize}
+  \item The Discrete Fourier Transform maps a finite-length sequence $x(n)$,
+        $0\le n\le N-1$, to $N$ equally spaced samples $X(k)$ of its spectrum. Because
+        it is a finite sum, it can be evaluated exactly by a computer, and the Fast
+        Fourier Transform (FFT) evaluates it in $\mathcal{O}(N\log_2 N)$ operations.
+        This makes the DFT the main tool for frequency analysis and fast filtering in
+        practical DSP systems.
+  \item This report documents Lab 7 for the Digital Signal Processing course (CO2036).
+        Each exercise is first solved analytically, then verified numerically in
+        Scilab, so that the theoretical properties of the DFT can be observed directly
+        in the console output and in stem plots.
+\end{itemize}
+
+\section{Objectives}
+The key objectives of this laboratory exercise are as follows:
+\begin{itemize}
+  \item \textbf{Review DFT Theory:} Review the definition of the DFT/IDFT, the twiddle
+        factor $\Wn{N}$, and the main properties of the DFT: periodicity, conjugate
+        symmetry of real signals, circular time/frequency shift and circular
+        convolution.
+  \item \textbf{Compute the DFT by Hand:} Evaluate small DFTs directly, find missing
+        DFT samples from symmetry, apply the modulation property, and perform circular
+        convolution manually.
+  \item \textbf{Use Scilab to Calculate the FFT and Sketch Signals:} Use \texttt{fft},
+        \texttt{ifft} and stem plots to verify every analytical result.
+  \item \textbf{Implement Convolution Algorithms:} Write Scilab functions for circular
+        convolution (direct and via the DFT) and for linear convolution via the FFT
+        with zero-padding, and compare them with the built-in \texttt{conv}.
+  \item \textbf{Evaluate Correctness and Efficiency:} Explain time-domain aliasing
+        when the DFT length is too short and compare the arithmetic cost of direct
+        convolution and FFT-based convolution.
+\end{itemize}
+
+\section{Methodology}
+\subsection{Software Environment \& Tools}
+All computations and simulations are implemented in \textbf{Scilab} (version 2024.0.0).
+Key built-in routines employed include:
+\begin{itemize}
+  \item \texttt{fft()} and \texttt{ifft()}: Compute the forward and inverse DFT using
+        the FFT algorithm (Scilab uses the FFTW library).
+  \item \texttt{conv()}: Computes the linear convolution of two vectors directly in
+        the time domain; used as the reference result.
+  \item \texttt{modulo()}: Implements the circular (modulo-$N$) index $((n-m))_N$.
+  \item \texttt{clean()}: Sets round-off values close to zero (e.g.\ $10^{-16}$) to
+        exactly zero so that results are easy to read.
+  \item \texttt{plot2d3()} and \texttt{plot()}: Draw discrete stem plots and endpoint
+        markers; \texttt{scf()} and \texttt{subplot()} organize the figures.
+  \item \texttt{tic()}/\texttt{toc()}: Measure the average execution time of the
+        convolution methods in Exercise~8.
+\end{itemize}
+
+\subsection{Theoretical Background \& Mathematical Formulations}
+\begin{enumerate}
+  \item \textbf{DFT and IDFT:} For an $N$-point sequence $x(n)$,
+        \begin{equation}
+          X(k)=\sum_{n=0}^{N-1}x(n)\,\Wn{N}^{kn},\qquad
+          x(n)=\frac{1}{N}\sum_{k=0}^{N-1}X(k)\,\Wn{N}^{-kn},\qquad
+          \Wn{N}=e^{-j2\pi/N},
+        \end{equation}
+        for $0\le k\le N-1$ and $0\le n\le N-1$. In Scilab, vector index $i$
+        corresponds to $n=i-1$ (or $k=i-1$).
+  \item \textbf{Orthogonality of the twiddle factors:}
+        \begin{equation}
+          \sum_{n=0}^{N-1}\Wn{N}^{mn}=
+          \begin{cases} N, & m \equiv 0 \pmod N\\ 0, & \text{otherwise}\end{cases}
+        \end{equation}
+  \item \textbf{Conjugate symmetry:} If $x(n)$ is real, then
+        $X(k)=X^{*}\big((-k)\big)_N=X^{*}(N-k)$; in particular $X(0)$ is real.
+  \item \textbf{Circular frequency shift (modulation):}
+        $\Wn{N}^{-ln}\,x(n)\;\xleftrightarrow{\text{DFT}}\;X\big((k-l)\big)_N$.
+  \item \textbf{Circular convolution:}
+        \begin{equation}
+          y(n)=x(n)\circledast_N h(n)=\sum_{m=0}^{N-1}x(m)\,h\big((n-m)\big)_N
+          \;\xleftrightarrow{\text{DFT}}\; Y(k)=X(k)\,H(k).
+        \end{equation}
+  \item \textbf{Linear convolution via the DFT:} If $x$ has length $L$ and $h$ has
+        length $M$, the linear convolution has length $L+M-1$. After zero-padding both
+        sequences to length $N\ge L+M-1$, the $N$-point circular convolution equals the
+        linear convolution. If $N<L+M-1$ the result is \emph{time-aliased}:
+        $y_N(n)=\sum_{r}y(n+rN)$.
+  \item \textbf{Computational cost:} A direct $N$-point DFT needs $N^2$ complex
+        multiplications; a radix-2 FFT ($N=2^p$) needs $\frac{N}{2}\log_2N$ complex
+        multiplications and $N\log_2N$ complex additions.
+\end{enumerate}
+
+\subsection{Common Helper Functions}
+The helper below is loaded before all exercises. \texttt{stem\_plot} draws a stem
+plot, and \texttt{dft\_direct} evaluates the DFT directly from its definition (as an
+$N\times N$ matrix product), so that it can be compared with the built-in \texttt{fft}.
+
+\begin{lstlisting}[caption={Common helper functions (common.sce)}]
+//-------------------------------------------------------
+// Common helper: draw a discrete-time stem plot
+// n   : time / frequency index vector
+// x   : sample values (real)
+// col : color name, e.g. "blue", "red"
+// h   : handle of the stems (used for the legend)
+function h = stem_plot(n, x, col)
+    plot2d3(n, x, color(col));               // vertical stems
+    h = gce(); h = h.children; h.thickness = 2;
+    plot(n, x, ".");                          // endpoint markers
+    e = gce(); e.children.mark_foreground = color(col);
+    e.children.mark_size = 6;
+endfunction
+// Direct DFT by definition: X(k) = sum x(n) W_N^(kn)
+function X = dft_direct(x)
+    N = length(x);
+    n = 0:N-1; k = (0:N-1)';
+    W = exp(-%i*2*%pi*k*n/N);                // N x N DFT matrix
+    X = (W * x(:)).';                          // row vector
+endfunction
+//-------------------------------------------------------
+\end{lstlisting}
+
+% ===============================================================
+\section{Practise Exercise}
+% ===============================================================
+
+% ---------------------------------------------------------------
+\subsection{Exercise 1}
+\begin{problem}
+Compute the DFT of the given signal by hand.\\
+(a) 2-point signal, $x=[20,\,5]$.\qquad (b) 4-point signal, $x=[3,\,2,\,5,\,1]$.
+\end{problem}
+
+\step{1. Analytical Solution}
+\textbf{(a)} For $N=2$: $\Wn{2}=e^{-j\pi}=-1$, so
+\[
+  X(k)=x(0)+x(1)(-1)^k \;\Rightarrow\;
+  X(0)=20+5=25,\qquad X(1)=20-5=15 .
+\]
+Hence $X(k)=[25,\;15]$.
+
+\textbf{(b)} For $N=4$: $\Wn{4}=e^{-j\pi/2}=-j$, and $\Wn{4}^{kn}=(-j)^{kn}$. In matrix form
+\[
+\begin{bmatrix}X(0)\\X(1)\\X(2)\\X(3)\end{bmatrix}=
+\begin{bmatrix}1&1&1&1\\1&-j&-1&j\\1&-1&1&-1\\1&j&-1&-j\end{bmatrix}
+\begin{bmatrix}3\\2\\5\\1\end{bmatrix}.
+\]
+\begin{align*}
+  X(0)&=3+2+5+1=11,\\
+  X(1)&=3+2(-j)+5(-1)+1(j)=-2-j,\\
+  X(2)&=3-2+5-1=5,\\
+  X(3)&=3+2(j)+5(-1)+1(-j)=-2+j.
+\end{align*}
+Hence $X(k)=[11,\;-2-j,\;5,\;-2+j]$. As expected for a real signal, $X(0)$ and $X(2)$
+are real and $X(3)=X^*(1)$.
+
+\step{2. Scilab Source Code}
+\begin{lstlisting}[caption={Scilab verification for Exercise 1}]
+//-------------------------------------------------------
+// Exercise 1: DFT of 2-point and 4-point signals
+mprintf("=== EXERCISE 1: DFT BY HAND - VERIFICATION ===\n");
+xa = [20, 5];
+xb = [3, 2, 5, 1];
+Xa = clean(dft_direct(xa));   Xa_fft = clean(fft(xa));
+Xb = clean(dft_direct(xb));   Xb_fft = clean(fft(xb));
+disp(Xa,     "(a) X(k) by definition =");
+disp(Xa_fft, "(a) X(k) by fft()      =");
+disp(Xb,     "(b) X(k) by definition =");
+disp(Xb_fft, "(b) X(k) by fft()      =");
+// Inverse check: ifft must return the original signals
+disp(clean(ifft(Xb_fft)), "(b) ifft(X) =");
+//-------------------------------------------------------
+\end{lstlisting}
+
+\step{3. Experimental Results}
+\textbf{Console Output}
+\begin{verbatim}
+=== EXERCISE 1: DFT BY HAND - VERIFICATION ===
+
+   25. + 0.i   15. + 0.i
+
+  "(a) X(k) by definition ="
+
+   25.   15.
+
+  "(a) X(k) by fft()      ="
+
+   11. + 0.i  -2. - 1.i   5. + 0.i  -2. + 1.i
+
+  "(b) X(k) by definition ="
+
+   11. + 0.i  -2. - i     5. + 0.i  -2. + i  
+
+  "(b) X(k) by fft()      ="
+
+   3.   2.   5.   1.
+
+  "(b) ifft(X) ="
+\end{verbatim}
+The direct evaluation and \texttt{fft()} give the same values as the hand computation,
+and \texttt{ifft()} returns the original signal.
+
+% ---------------------------------------------------------------
+\subsection{Exercise 2}
+\begin{problem}
+The even samples of the DFT of a 9-point real signal $x(n)$ are given by
+$X(0)=3.1$, $X(2)=2.5+4.6j$, $X(4)=-1.7+5.2j$, $X(6)=9.3+6.3j$, $X(8)=5.5-8.0j$.
+Determine the missing odd samples of the DFT. Use the properties of the DFT to solve
+this problem.
+\end{problem}
+
+\step{1. Analytical Solution}
+Since $x(n)$ is real, its DFT is conjugate symmetric:
+\[
+  X(k)=X^{*}\big((-k)\big)_9=X^{*}(9-k),\qquad 0\le k\le 8 .
+\]
+Because $N=9$ is odd, every odd index $k$ is paired with an even index $9-k$, whose
+value is known:
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+Odd $k$ & Paired index $9-k$ & Known $X(9-k)$ & $X(k)=X^*(9-k)$\\
+\midrule
+1 & 8 & $5.5-8.0j$  & $\mathbf{5.5+8.0j}$\\
+3 & 6 & $9.3+6.3j$  & $\mathbf{9.3-6.3j}$\\
+5 & 4 & $-1.7+5.2j$ & $\mathbf{-1.7-5.2j}$\\
+7 & 2 & $2.5+4.6j$  & $\mathbf{2.5-4.6j}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Therefore
+\[
+  X(1)=5.5+8.0j,\quad X(3)=9.3-6.3j,\quad X(5)=-1.7-5.2j,\quad X(7)=2.5-4.6j .
+\]
+The given $X(0)=3.1$ is real, which is consistent with $X(0)=X^*(0)$.
+
+\step{2. Scilab Source Code}
+\begin{lstlisting}[caption={Scilab verification for Exercise 2}]
+//-------------------------------------------------------
+// Exercise 2: missing odd DFT samples of a 9-point real signal
+mprintf("=== EXERCISE 2: CONJUGATE SYMMETRY ===\n");
+N = 9;
+X = zeros(1, N);                       // X(k) stored at X(k+1)
+X(0+1) = 3.1;
+X(2+1) = 2.5 + 4.6*%i;
+X(4+1) = -1.7 + 5.2*%i;
+X(6+1) = 9.3 + 6.3*%i;
+X(8+1) = 5.5 - 8.0*%i;
+// Real x(n)  =>  X(k) = conj( X(N-k) )
+for k = 1:2:N-1
+    X(k+1) = conj(X(N-k+1));
+    mprintf("X(%d) = %6.2f %+6.2fj\n", k, real(X(k+1)), imag(X(k+1)));
+end
+// Check: the inverse DFT must be a real signal
+x = ifft(X);
+mprintf("max |Im{x(n)}| = %g\n", max(abs(imag(x))));
+disp(real(x), "x(n) = ");
+//-------------------------------------------------------
+\end{lstlisting}
+
+\step{3. Experimental Results}
+\textbf{Console Output}
+\begin{verbatim}
+=== EXERCISE 2: CONJUGATE SYMMETRY ===
+X(1) =   5.50  +8.00j
+X(3) =   9.30  -6.30j
+X(5) =  -1.70  -5.20j
+X(7) =   2.50  -4.60j
+max |Im{x(n)}| = 0
+
+         column 1 to 6
+   3.8111111  -0.6333598  -3.858147   0.0560403   0.9220493  -3.8768939
+         column 7 to 9
+   3.3661819   1.2819505   2.0310675
+
+  "x(n) = "
+\end{verbatim}
+After filling the odd samples, the inverse DFT has zero imaginary part, which confirms
+that the completed spectrum belongs to a real 9-point signal.
+
+% ---------------------------------------------------------------
+\subsection{Exercise 3}
+\begin{problem}
+The DFT of a 5-point signal $x(n)$, $0\le n\le 4$, is $X(k)=[5,\,6,\,1,\,2,\,9]$,
+$0\le k\le 4$. A new signal is defined by $g(n)=\Wn{5}^{-2n}x(n)$, $0\le n\le 4$.
+What are the DFT coefficients $G(k)$ of $g(n)$, for $0\le k\le 4$?
+\end{problem}
+
+\step{1. Analytical Solution}
+Using the definition of the DFT,
+\[
+  G(k)=\sum_{n=0}^{4}g(n)\Wn{5}^{kn}
+      =\sum_{n=0}^{4}x(n)\Wn{5}^{-2n}\Wn{5}^{kn}
+      =\sum_{n=0}^{4}x(n)\Wn{5}^{(k-2)n}
+      =X\big((k-2)\big)_5 .
+\]
+Multiplying by $\Wn{5}^{-2n}$ therefore shifts the spectrum \emph{circularly} to the
+right by two samples:
+\begin{align*}
+  G(0)&=X(3)=2, & G(1)&=X(4)=9, & G(2)&=X(0)=5,\\
+  G(3)&=X(1)=6, & G(4)&=X(2)=1. &&
+\end{align*}
+Hence $G(k)=[2,\;9,\;5,\;6,\;1]$.
+
+\step{2. Scilab Source Code}
+\begin{lstlisting}[caption={Scilab verification for Exercise 3}]
+//-------------------------------------------------------
+// Exercise 3: modulation property  W_N^(-ln) x(n) <-> X((k-l))_N
+mprintf("=== EXERCISE 3: CIRCULAR FREQUENCY SHIFT ===\n");
+N = 5; n = 0:N-1; k = 0:N-1;
+X  = [5, 6, 1, 2, 9];
+x  = ifft(X);                          // recover x(n)
+W5 = exp(-%i*2*%pi/N);
+g  = (W5 .^ (-2*n)) .* x;              // g(n) = W5^(-2n) x(n)
+G  = clean(fft(g));                    // DFT of g(n)
+G_prop = X(modulo(k - 2 + N, N) + 1);  // property: G(k) = X((k-2))_5
+disp(G,      "G(k) computed by fft = ");
+disp(G_prop, "G(k) from property   = ");
+// Plot X(k) and G(k)
+scf(3); clf();
+subplot(2,1,1); stem_plot(k, X, "blue");
+xtitle("X(k)", "k", "X(k)"); xgrid(color("gray"));
+a = gca(); a.data_bounds = [-0.5, 0; 4.5, 10];
+a.x_ticks = tlist(["ticks", "locations", "labels"], k, string(k));
+subplot(2,1,2); stem_plot(k, real(G), "red");
+xtitle("G(k) = X((k-2))_5", "k", "G(k)"); xgrid(color("gray"));
+a = gca(); a.data_bounds = [-0.5, 0; 4.5, 10];
+a.x_ticks = tlist(["ticks", "locations", "labels"], k, string(k));
+//-------------------------------------------------------
+\end{lstlisting}
+
+\step{3. Experimental Results}
+\textbf{Console Output}
+\begin{verbatim}
+=== EXERCISE 3: CIRCULAR FREQUENCY SHIFT ===
+
+   2. + 0.i   9. + 0.i   5. + 0.i   6. + 0.i   1. + 0.i
+
+  "G(k) computed by fft = "
+
+   2.   9.   5.   6.   1.
+
+  "G(k) from property   = "
+\end{verbatim}
+\textbf{Graphical Output}
+\begin{figure}[H]
+  \centering
+  \figbox[0.8]{figures/ex3.png}
+  \caption{$X(k)$ and $G(k)=X((k-2))_5$: the spectrum is circularly shifted by two
+  samples.}
+\end{figure}
+
+% ---------------------------------------------------------------
+\subsection{Exercise 4}
+\begin{problem}
+Compute by hand the circular convolution of the following two 4-point signals:
+$g=[1,\,2,\,1,\,-1]$ and $h=[0,\,1/3,\,-1/3,\,1/3]$.
+\end{problem}
+
+\step{1. Analytical Solution}
+The 4-point circular convolution is
+$y(n)=\sum_{m=0}^{3}g(m)\,h\big((n-m)\big)_4$. Writing $h((n-m))_4$ as a circulant
+matrix (row $n$, column $m$):
+\[
+\begin{bmatrix}y(0)\\y(1)\\y(2)\\y(3)\end{bmatrix}=
+\begin{bmatrix}
+ h(0)&h(3)&h(2)&h(1)\\
+ h(1)&h(0)&h(3)&h(2)\\
+ h(2)&h(1)&h(0)&h(3)\\
+ h(3)&h(2)&h(1)&h(0)
+\end{bmatrix}
+\begin{bmatrix}g(0)\\g(1)\\g(2)\\g(3)\end{bmatrix}
+=\frac13
+\begin{bmatrix}
+ 0&1&-1&1\\
+ 1&0&1&-1\\
+ -1&1&0&1\\
+ 1&-1&1&0
+\end{bmatrix}
+\begin{bmatrix}1\\2\\1\\-1\end{bmatrix}.
+\]
+\begin{align*}
+  y(0)&=\tfrac13\,(0+2-1-1)=0,\\
+  y(1)&=\tfrac13\,(1+0+1+1)=1,\\
+  y(2)&=\tfrac13\,(-1+2+0-1)=0,\\
+  y(3)&=\tfrac13\,(1-2+1+0)=0.
+\end{align*}
+Hence $y(n)=g(n)\circledast_4 h(n)=[0,\;1,\;0,\;0]=\delta(n-1)$.
+
+\textbf{Check with the DFT.} With $\Wn{4}=-j$:
+$G(k)=[3,\,-3j,\,1,\,3j]$ and $H(k)=[\tfrac13,\,\tfrac13,\,-1,\,\tfrac13]$, so
+$Y(k)=G(k)H(k)=[1,\,-j,\,-1,\,j]=\Wn{4}^{k}$, which is exactly the DFT of $\delta(n-1)$.
+
+\step{2. Scilab Source Code}
+\begin{lstlisting}[caption={Scilab verification for Exercise 4}]
+//-------------------------------------------------------
+// Exercise 4: 4-point circular convolution
+mprintf("=== EXERCISE 4: CIRCULAR CONVOLUTION ===\n");
+g = [1, 2, 1, -1];
+h = [0, 1/3, -1/3, 1/3];
+N = 4; y = zeros(1, N);
+for n = 0:N-1
+    for m = 0:N-1
+        y(n+1) = y(n+1) + g(m+1) * h(modulo(n - m + N, N) + 1);
+    end
+end
+disp(clean(y), "y(n) direct           = ");
+disp(clean(real(ifft(fft(g) .* fft(h)))), "y(n) = IDFT{G(k)H(k)} = ");
+//-------------------------------------------------------
+\end{lstlisting}
+
+\step{3. Experimental Results}
+\textbf{Console Output}
+\begin{verbatim}
+=== EXERCISE 4: CIRCULAR CONVOLUTION ===
+
+   0.   1.   0.   0.
+
+  "y(n) direct           = "
+
+   0.   1.   0.   0.
+
+  "y(n) = IDFT{G(k)H(k)} = "
+\end{verbatim}
+
+% ---------------------------------------------------------------
+\subsection{Exercise 5}
+\begin{problem}
+The 20-point signal $x(n)$ is given by $x(n)=\sin\!\left(\dfrac{2\pi\,2\,n}{N}\right)$,
+$0\le n\le N-1$, where $N=20$.\\
+(a) Roughly sketch the signal for $0\le n\le 19$.\\
+(b) Find the DFT coefficients $X(k)$ for $0\le k\le 19$. Show the derivation.
+\end{problem}
+
+\step{1. Analytical Solution}
+\textbf{(a)} $x(n)=\sin(\pi n/5)$ has period $N/2=10$ samples, so the 20 samples contain
+exactly two complete cycles:
+\begin{center}
+\small
+\begin{tabular}{c|cccccccccc}
+$n$ & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9\\ \hline
+$x(n)$ & 0 & 0.588 & 0.951 & 0.951 & 0.588 & 0 & $-0.588$ & $-0.951$ & $-0.951$ & $-0.588$
+\end{tabular}
+\end{center}
+and $x(n+10)=x(n)$ for $n=10,\dots,19$. The sketch is shown in the top panel of
+Figure~\ref{fig:ex5}.
+
+\textbf{(b)} Using Euler's formula and $e^{\pm j2\pi\cdot 2n/N}=\Wn{N}^{\mp 2n}$,
+\[
+  x(n)=\frac{1}{2j}\left(e^{j2\pi 2n/N}-e^{-j2\pi 2n/N}\right)
+      =\frac{1}{2j}\left(\Wn{N}^{-2n}-\Wn{N}^{2n}\right).
+\]
+Substituting into the DFT definition,
+\[
+  X(k)=\sum_{n=0}^{N-1}x(n)\Wn{N}^{kn}
+      =\frac{1}{2j}\left[\sum_{n=0}^{N-1}\Wn{N}^{(k-2)n}
+                        -\sum_{n=0}^{N-1}\Wn{N}^{(k+2)n}\right].
+\]
+By orthogonality, the first sum equals $N$ only when $k-2\equiv0\pmod{20}$, i.e.\ $k=2$,
+and the second sum equals $N$ only when $k+2\equiv0\pmod{20}$, i.e.\ $k=18$. Therefore
+\[
+  X(k)=\frac{N}{2j}\Big[\delta(k-2)-\delta(k-18)\Big],\qquad 0\le k\le 19,
+\]
+\[
+  X(2)=\frac{20}{2j}=-10j,\qquad X(18)=-\frac{20}{2j}=10j,\qquad
+  X(k)=0\ \text{for all other }k .
+\]
+The spectrum is purely imaginary (odd real signal) and satisfies $X(18)=X^*(2)$; the
+peak at $k=2$ matches the two cycles contained in the 20 samples.
+
+\step{2. Scilab Source Code}
+\begin{lstlisting}[caption={Scilab verification for Exercise 5}]
+//-------------------------------------------------------
+// Exercise 5: DFT of x(n) = sin(2*pi*2*n/N), N = 20
+mprintf("=== EXERCISE 5: DFT OF A SAMPLED SINE ===\n");
+N = 20; n = 0:N-1; k = 0:N-1;
+x = sin(2*%pi*2*n/N);
+X = clean(fft(x));
+idx = find(abs(X) > 1e-9) - 1;         // non-zero bins (0-based)
+for kk = idx
+    mprintf("X(%d) = %g %+gj\n", kk, real(X(kk+1)), imag(X(kk+1)));
+end
+mprintf("All other X(k) = 0\n");
+scf(5); clf();
+subplot(3,1,1); stem_plot(n, x, "blue");
+xtitle("x(n) = sin(2*pi*2n/20)", "n", "x(n)"); xgrid(color("gray"));
+subplot(3,1,2); stem_plot(k, abs(X), "red");
+xtitle("|X(k)|", "k", "|X(k)|"); xgrid(color("gray"));
+subplot(3,1,3); stem_plot(k, imag(X), "magenta");
+xtitle("Im{X(k)}  (Re{X(k)} = 0)", "k", "Im{X(k)}"); xgrid(color("gray"));
+//-------------------------------------------------------
+\end{lstlisting}
+
+\step{3. Experimental Results}
+\textbf{Console Output}
+\begin{verbatim}
+=== EXERCISE 5: DFT OF A SAMPLED SINE ===
+X(2) = 0 -10j
+X(18) = 0 +10j
+All other X(k) = 0
+\end{verbatim}
+\textbf{Graphical Output}
+\begin{figure}[H]
+  \centering
+  \figbox[0.8]{figures/ex5.png}
+  \caption{Sketch of $x(n)=\sin(2\pi 2n/20)$ (top), $|X(k)|$ (middle) and
+  $\mathrm{Im}\{X(k)\}$ (bottom).}
+  \label{fig:ex5}
+\end{figure}
+
+% ===============================================================
+\section{Additional Scilab Exercises}
+% ===============================================================
+
+% ---------------------------------------------------------------
+\subsection{Exercise 6}
+\begin{problem}
+Verify the circular convolution property of the DFT in Scilab. Write two Scilab
+functions to compute the circular convolution of two sequences of equal length. One
+function should use the DFT (FFT in Scilab), the other should compute the circular
+convolution directly, not using the DFT. Verify that both functions give the same
+results.
+\end{problem}
+
+\step{1. Idea and Approach}
+\begin{itemize}
+  \item \textbf{Input Validation:} Both functions first check that the two sequences
+        have the same length $N$; otherwise an error is raised.
+  \item \textbf{Direct method} (\texttt{circconv\_direct}): Evaluate the definition
+        \[ y(n)=\sum_{m=0}^{N-1}x(m)\,h\big((n-m)\big)_N \]
+        with two nested loops. The circular
+        index $((n-m))_N$ is computed with \texttt{modulo()}, and $1$ is added to
+        convert the 0-based index into a Scilab index. Cost: $N^2$ multiplications.
+  \item \textbf{DFT method} (\texttt{circconv\_fft}): Use the circular convolution
+        property $Y(k)=X(k)H(k)$, i.e.\
+        $y=\texttt{ifft}(\texttt{fft}(x)\,.\!*\,\texttt{fft}(h))$. If both inputs are
+        real, the negligible round-off imaginary part is removed with \texttt{real()}.
+  \item \textbf{Verification:} Test with the data of Exercise~4 and with random
+        sequences of length $N=8,16,64,256$, reporting
+        $\max_n|y_{\text{direct}}(n)-y_{\text{fft}}(n)|$, and plot both results for
+        $N=16$.
+\end{itemize}
+
+\step{2. Scilab Source Code}
+\begin{lstlisting}[caption={Scilab implementation for Exercise 6}]
+//-------------------------------------------------------
+// Exercise 6: circular convolution - direct vs DFT
+function y = circconv_direct(x, h)
+    N = length(x);
+    if length(h) <> N then
+        error("circconv_direct: x and h must have the same length");
+    end
+    y = zeros(1, N);
+    for n = 0:N-1
+        for m = 0:N-1
+            // h((n-m))_N : circular (modulo-N) index
+            y(n+1) = y(n+1) + x(m+1) * h(modulo(n - m + N, N) + 1);
+        end
+    end
+endfunction
+
+function y = circconv_fft(x, h)
+    N = length(x);
+    if length(h) <> N then
+        error("circconv_fft: x and h must have the same length");
+    end
+    // y(n) = IDFT{ X(k) H(k) }
+    y = ifft(fft(matrix(x, 1, N)) .* fft(matrix(h, 1, N)));
+    if isreal(x) & isreal(h) then
+        y = real(y);                   // remove round-off imaginary part
+    end
+endfunction
+
+// Testcases
+mprintf("=== EXERCISE 6: CIRCULAR CONVOLUTION PROPERTY ===\n");
+g = [1, 2, 1, -1]; h = [0, 1/3, -1/3, 1/3];
+disp(clean(circconv_direct(g, h)), "Test 1 direct = ");
+disp(clean(circconv_fft(g, h)),    "Test 1 fft    = ");
+rand("seed", 1);
+for N = [8, 16, 64, 256]
+    x = rand(1, N, "normal"); v = rand(1, N, "normal");
+    e = max(abs(circconv_direct(x, v) - circconv_fft(x, v)));
+    mprintf("N = %3d : max|y_direct - y_fft| = %.3e\n", N, e);
+end
+// Plot one random test (N = 16)
+N = 16; x = rand(1, N); v = rand(1, N); n = 0:N-1;
+y1 = circconv_direct(x, v); y2 = circconv_fft(x, v);
+scf(6); clf();
+h1 = stem_plot(n, y1, "blue");
+plot(n, y2, "ro"); h2 = gce(); h2 = h2.children; h2.mark_size = 8;
+xtitle("Circular convolution (N = 16): direct vs FFT", "n", "y(n)");
+legend([h1, h2], ["direct"; "FFT-based"], 4);
+a = gca(); a.data_bounds(1, :) = [-0.5, 0];
+xgrid(color("gray"));
+//-------------------------------------------------------
+\end{lstlisting}
+
+\step{3. Experimental Results}
+\textbf{Console Output}
+\begin{verbatim}
+=== EXERCISE 6: CIRCULAR CONVOLUTION PROPERTY ===
+
+   0.   1.   0.   0.
+
+  "Test 1 direct = "
+
+   0.   1.   0.   0.
+
+  "Test 1 fft    = "
+N =   8 : max|y_direct - y_fft| = 2.220e-15
+N =  16 : max|y_direct - y_fft| = 1.776e-15
+N =  64 : max|y_direct - y_fft| = 7.105e-15
+N = 256 : max|y_direct - y_fft| = 3.109e-14
+\end{verbatim}
+\textbf{Graphical Output}
+\begin{figure}[H]
+  \centering
+  \figbox[0.8]{figures/ex6.png}
+  \caption{Circular convolution of two random 16-point sequences: direct method
+  (stems) and DFT-based method (circles).}
+\end{figure}
+Both functions return the same result for Exercise~4 ($\delta(n-1)$), and for random
+inputs the difference is only floating-point round-off (about $10^{-15}$--$10^{-14}$).
+This verifies the circular convolution property
+$x(n)\circledast_N h(n)\leftrightarrow X(k)H(k)$.
+
+% ---------------------------------------------------------------
+\subsection{Exercise 7}
+\begin{problem}
+Write a Scilab function that uses the DFT (FFT) to compute the linear convolution of
+two sequences that are not necessarily of the same length (use zero-padding). Verify
+that it works correctly by comparing the results of your function with the Scilab
+command \texttt{conv}.
+\end{problem}
+
+\step{1. Idea and Approach}
+\begin{itemize}
+  \item \textbf{Output length:} For $x$ of length $L$ and $h$ of length $M$, the linear
+        convolution has $N_y=L+M-1$ samples.
+  \item \textbf{Zero-padding:} Choose an FFT length $N_{\text{fft}}\ge N_y$. Any such
+        value avoids time-aliasing; the function uses the next power of two,
+        $N_{\text{fft}}=2^{\lceil\log_2 N_y\rceil}$ (\texttt{nextpow2}), so that the
+        fast radix-2 FFT can be used. Both sequences are padded with zeros to
+        $N_{\text{fft}}$ samples.
+  \item \textbf{Multiply in frequency:} $y=\texttt{ifft}(\texttt{fft}(x_p)\,.\!*\,
+        \texttt{fft}(h_p))$. Since $N_{\text{fft}}\ge N_y$, the circular convolution
+        equals the linear convolution followed by zeros, so only the first $N_y$
+        samples are kept.
+  \item \textbf{Verification:} Compare with \texttt{conv} for a small integer example
+        and for random sequences of different lengths.
+\end{itemize}
+
+\step{2. Scilab Source Code}
+\begin{lstlisting}[caption={Scilab implementation for Exercise 7}]
+//-------------------------------------------------------
+// Exercise 7: linear convolution using the FFT (zero-padding)
+function y = linconv_fft(x, h)
+    L = length(x); M = length(h);
+    Ny = L + M - 1;                    // length of linear convolution
+    Nfft = 2^nextpow2(Ny);             // any Nfft >= Ny works; 2^p is fastest
+    xp = [matrix(x, 1, L), zeros(1, Nfft - L)];
+    hp = [matrix(h, 1, M), zeros(1, Nfft - M)];
+    y = ifft(fft(xp) .* fft(hp));
+    y = y(1:Ny);                       // keep the Ny valid samples
+    if isreal(x) & isreal(h) then
+        y = real(y);
+    end
+endfunction
+
+// Testcases
+mprintf("=== EXERCISE 7: LINEAR CONVOLUTION VIA FFT ===\n");
+x = [1, 2, 3]; h = [1, -1, 2, 0, 5];
+disp(clean(linconv_fft(x, h)), "linconv_fft(x,h) = ");
+disp(conv(x, h),               "conv(x,h)        = ");
+rand("seed", 2);
+for LM = [10 4; 50 17; 126 126; 1000 333]'
+    x = rand(1, LM(1), "normal"); h = rand(1, LM(2), "normal");
+    e = max(abs(linconv_fft(x, h) - conv(x, h)));
+    mprintf("L = %4d, M = %3d : max|error| = %.3e\n", LM(1), LM(2), e);
+end
+// Plot test L = 20, M = 8
+x = rand(1, 20); h = ones(1, 8)/8;
+y1 = conv(x, h); y2 = linconv_fft(x, h); n = 0:length(y1)-1;
+scf(7); clf();
+h1 = stem_plot(n, y1, "blue");
+plot(n, y2, "ro"); h2 = gce(); h2 = h2.children; h2.mark_size = 8;
+xtitle("Linear convolution (L = 20, M = 8): conv vs linconv_fft", "n", "y(n)");
+legend([h1, h2], ["conv"; "linconv_fft"], 1);
+a = gca(); a.data_bounds(1, :) = [-0.5, 0];
+xgrid(color("gray"));
+//-------------------------------------------------------
+\end{lstlisting}
+
+\step{3. Experimental Results}
+\textbf{Console Output}
+\begin{verbatim}
+=== EXERCISE 7: LINEAR CONVOLUTION VIA FFT ===
+
+   1.   1.   3.   1.   11.   10.   15.
+
+  "linconv_fft(x,h) = "
+
+   1.   1.   3.   1.   11.   10.   15.
+
+  "conv(x,h)        = "
+L =   10, M =   4 : max|error| = 2.220e-16
+L =   50, M =  17 : max|error| = 3.553e-15
+L =  126, M = 126 : max|error| = 1.421e-14
+L = 1000, M = 333 : max|error| = 6.040e-14
+\end{verbatim}
+\textbf{Graphical Output}
+\begin{figure}[H]
+  \centering
+  \figbox[0.8]{figures/ex7.png}
+  \caption{Linear convolution of a 20-point random sequence with an 8-point moving
+  average: \texttt{conv} (stems) and \texttt{linconv\_fft} (circles).}
+\end{figure}
+The FFT-based function reproduces \texttt{conv} exactly for the integer example,
+giving $y=[1,1,3,1,11,10,15]$, and within $10^{-13}$ for all random tests, including sequences
+of very different lengths.
+
+% ---------------------------------------------------------------
+\subsection{Exercise 8}
+\begin{problem}
+The following code gives four methods to compute the linear convolution of $x(n)$ and
+$g(n)$. Identify which of the four methods are wrong. Of the remaining methods, which
+one requires the most additions and multiplications (the least efficient) and which
+one requires the fewest (the most efficient)? Explain!
+\end{problem}
+\begin{lstlisting}[caption={Given code (MATLAB syntax, as in the assignment)},numbers=none]
+x = rand(1,126);
+g = rand(1,126);
+% METHOD 1
+y = conv(x,g);
+% METHOD 2
+X = fft([x zeros(1,120)]); G = fft([g zeros(1,120)]);
+Y = X.*G; y = ifft(Y);
+% METHOD 3
+X = fft([x zeros(1,125)]); G = fft([g zeros(1,125)]);
+Y = X.*G; y = ifft(Y);
+% METHOD 4
+X = fft([x zeros(1,130)]); G = fft([g zeros(1,130)]);
+Y = X.*G; y = ifft(Y);
+\end{lstlisting}
+
+\step{1. Idea and Approach}
+\textbf{Correctness.} Both sequences have length $L=M=126$, so the linear convolution
+has $L+M-1=251$ samples. An $N$-point FFT method gives the correct result only if
+$N\ge 251$:
+\begin{center}
+\begin{tabular}{lccl}
+\toprule
+Method & DFT length $N$ & $N\ge 251$? & Verdict\\
+\midrule
+1 (\texttt{conv})       & --              & --  & Correct (reference)\\
+2 & $126+120=246$       & No  & \textbf{Wrong}\\
+3 & $126+125=251$       & Yes & Correct\\
+4 & $126+130=256$       & Yes & Correct (last 5 samples are 0)\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Method 2 is wrong.} With $N=246<251$, the product $X(k)G(k)$ corresponds to a
+246-point \emph{circular} convolution, which is the linear convolution folded
+(time-aliased) modulo 246:
+\[
+  y_2(n)=y(n)+y(n+246),\quad 0\le n\le4,\qquad y_2(n)=y(n),\quad 5\le n\le245,
+\]
+so the first five samples are corrupted and the last five samples $y(246),\dots,y(250)$
+are missing. Methods 1, 3 and 4 give the correct result.
+
+\textbf{Arithmetic cost} (real inputs, counting real operations; one complex
+multiplication $=4$ real multiplications $+\,2$ real additions):
+\begin{itemize}
+  \item \textbf{Method 1 (direct):} every product $x(m)g(n-m)$ is computed once:
+        $L\cdot M=126^2=15\,876$ multiplications and $(L-1)(M-1)=125^2=15\,625$
+        additions.
+  \item \textbf{Method 3 ($N=251$):} 251 is a \emph{prime} number, so it cannot be
+        split into smaller DFTs and no radix-2 (or mixed-radix) speed-up is possible.
+        Each transform costs about $N^2=63\,001$ complex multiplications; with two FFTs
+        and one IFFT this is $\approx 3\times 63\,001+251\approx 189\,000$ complex
+        multiplications ($\approx 757\,000$ real multiplications) and a similar number
+        of additions. Even specialised prime-length algorithms (Rader, Bluestein) need
+        extra transforms and are clearly slower than a power-of-two FFT.
+  \item \textbf{Method 4 ($N=256=2^8$):} radix-2 FFT, $\frac{N}{2}\log_2N=1024$ complex
+        multiplications and $N\log_2N=2048$ complex additions per transform. Three
+        transforms plus 256 products: $3328$ complex multiplications
+        ($\approx 13\,300$ real) and $6144$ complex additions ($\approx 18\,900$ real
+        additions in total).
+\end{itemize}
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Method & Real multiplications & Real additions & Rank\\
+\midrule
+1 (direct)     & $15\,876$        & $15\,625$        & 2\\
+3 ($N=251$)    & $\approx757\,000$ & $\approx 750\,000$ & 3 (least efficient)\\
+4 ($N=256$)    & $\approx13\,300$  & $\approx 18\,900$  & 1 (most efficient)\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Conclusion:} Method 2 is wrong. Among the correct methods, Method 3 is the least
+efficient because its prime length 251 prevents a fast FFT, and Method 4 is the most
+efficient because $N=256$ is a power of two. Padding a few more zeros than necessary
+(256 instead of 251) makes the computation much faster. The advantage of Method 4 over
+direct convolution is small at length 126, but it grows quickly with the signal length
+($\mathcal{O}(N\log N)$ versus $\mathcal{O}(N^2)$).
+
+\step{2. Scilab Source Code}
+The given code is translated into Scilab (comments use \texttt{//}). The script
+checks the output lengths and errors, the aliasing formula for Method 2, and measures
+the average execution time of each method.
+\begin{lstlisting}[caption={Scilab implementation for Exercise 8}]
+//-------------------------------------------------------
+// Exercise 8: four methods for the linear convolution of x and g
+mprintf("=== EXERCISE 8: FOUR METHODS ===\n");
+rand("seed", 3);
+x = rand(1, 126);
+g = rand(1, 126);
+// METHOD 1
+y1 = conv(x, g);
+// METHOD 2
+X = fft([x zeros(1,120)]); G = fft([g zeros(1,120)]);
+y2 = real(ifft(X .* G));
+// METHOD 3
+X = fft([x zeros(1,125)]); G = fft([g zeros(1,125)]);
+y3 = real(ifft(X .* G));
+// METHOD 4
+X = fft([x zeros(1,130)]); G = fft([g zeros(1,130)]);
+y4 = real(ifft(X .* G));
+
+mprintf("length: y1 = %d, y2 = %d, y3 = %d, y4 = %d\n", ..
+        length(y1), length(y2), length(y3), length(y4));
+e2 = abs(y2 - y1(1:246));
+e3 = abs(y3 - y1);
+e4 = abs(y4(1:251) - y1);
+mprintf("Method 2: max error = %.3e (missing samples 247..251)\n", max(e2));
+mprintf("Method 3: max error = %.3e\n", max(e3));
+mprintf("Method 4: max error = %.3e, max|y4(252:256)| = %.3e\n", ..
+        max(e4), max(abs(y4(252:256))));
+// time aliasing check: y2(n) = y(n) + y(n+246), n = 0..4
+mprintf("Method 2 aliasing check: max|y2(0:4)-(y(0:4)+y(246:250))| = %.3e\n", ..
+        max(abs(y2(1:5) - (y1(1:5) + y1(247:251)))));
+
+// Average execution time over R runs
+R = 2000; t = zeros(1, 4);
+tic(); for r = 1:R, y = conv(x, g); end; t(1) = toc()/R;
+tic(); for r = 1:R, y = ifft(fft([x zeros(1,120)]).*fft([g zeros(1,120)])); end; t(2) = toc()/R;
+tic(); for r = 1:R, y = ifft(fft([x zeros(1,125)]).*fft([g zeros(1,125)])); end; t(3) = toc()/R;
+tic(); for r = 1:R, y = ifft(fft([x zeros(1,130)]).*fft([g zeros(1,130)])); end; t(4) = toc()/R;
+for m = 1:4
+    mprintf("Method %d: average time = %7.2f us\n", m, 1e6*t(m));
+end
+
+// Same comparison for longer signals (L = 4096): conv vs Method-4 style FFT
+xl = rand(1, 4096); gl = rand(1, 4096); R = 20;
+tic(); for r = 1:R, y = conv(xl, gl); end; tc = toc()/R;
+tic(); for r = 1:R, y = ifft(fft([xl zeros(1,4096)]).*fft([gl zeros(1,4096)])); end; tf = toc()/R;
+mprintf("L = 4096: conv = %.2f ms, FFT (N = 8192) = %.2f ms\n", 1e3*tc, 1e3*tf);
+
+scf(8); clf();
+// (a) zoom on the first 15 samples: time aliasing of Method 2
+n = 0:14;
+subplot(2,1,1);
+h1 = stem_plot(n, y1(1:15), "blue");
+plot(n, y2(1:15), "ro"); h2 = gce(); h2 = h2.children; h2.mark_size = 8;
+xtitle("First 15 samples: Method 1 (conv) vs Method 2 (N = 246)", "n", "y(n)");
+legend([h1, h2], ["Method 1: conv"; "Method 2: N = 246"], 4);
+a = gca(); a.data_bounds(1, :) = [-0.5, 0]; xgrid(color("gray"));
+// (b) absolute error on a log scale (zeros clipped to 1e-17)
+subplot(2,1,2);
+n = 0:250;
+plot2d(0:245, max(e2, 1e-17), style = color("red"),     logflag = "nl");
+plot2d(n,     max(e3, 1e-17), style = color("green"),   logflag = "nl");
+plot2d(n,     max(e4, 1e-17), style = color("magenta"), logflag = "nl");
+xtitle("Absolute error with respect to conv (log scale)", "n", "|error|");
+legend(["Method 2"; "Method 3"; "Method 4"], 1);
+xgrid(color("gray"));
+//-------------------------------------------------------
+\end{lstlisting}
+
+\step{3. Experimental Results}
+\textbf{Console Output}
+\begin{verbatim}
+=== EXERCISE 8: FOUR METHODS ===
+length: y1 = 251, y2 = 246, y3 = 251, y4 = 256
+Method 2: max error = 1.197e+00 (missing samples 247..251)
+Method 3: max error = 3.553e-14
+Method 4: max error = 3.553e-14, max|y4(252:256)| = 5.329e-15
+Method 2 aliasing check: max|y2(0:4)-(y(0:4)+y(246:250))| = 7.550e-15
+Method 1: average time =   21.44 us
+Method 2: average time =  196.25 us
+Method 3: average time =  323.50 us
+Method 4: average time =   89.97 us
+L = 4096: conv = 8.83 ms, FFT (N = 8192) = 0.66 ms
+\end{verbatim}
+\textbf{Graphical Output}
+\begin{figure}[H]
+  \centering
+  \figbox[0.8]{figures/ex8.png}
+  \caption{Top: the first 15 samples of Method 1 and Method 2; samples $n=0,\dots,4$ of
+  Method 2 are corrupted by time-aliasing. Bottom: absolute error of Methods 2, 3 and
+  4 with respect to \texttt{conv} (log scale).}
+\end{figure}
+The experiment confirms the analysis:
+\begin{itemize}
+  \item Method 2 has only 246 samples and an error of order 1 at $n=0,\dots,4$, which
+        equals $y(n+246)$ exactly (aliasing check $\approx10^{-15}$).
+  \item Methods 3 and 4 agree with \texttt{conv} within $10^{-14}$; the extra samples of
+        Method 4 are numerically zero.
+  \item Among the FFT methods, Method 3 ($N=251$, prime) is the slowest and Method 4
+        ($N=256$) is the fastest. Scilab's \texttt{conv} is a compiled direct routine,
+        so for only 126 samples its low overhead makes it fast in practice; for
+        $L=4096$ the FFT approach is already more than ten times faster than
+        \texttt{conv}, as predicted by the operation counts.
+\end{itemize}
+
+% ===============================================================
+\section{Discussion}
+% ===============================================================
+The lab verified the main properties of the DFT both analytically and numerically. All
+hand results (Exercises 1--5) were reproduced exactly by Scilab's \texttt{fft} and
+\texttt{ifft}, after removing round-off with \texttt{clean()}.
+
+The exercises showed how DFT properties shorten computations. Conjugate symmetry gives
+half of the DFT of a real signal for free (Exercise 2), and multiplying by
+$\Wn{N}^{-ln}$ only circularly shifts the spectrum (Exercise 3). The DFT of a sampled
+sinusoid with an integer number of cycles in the window has only two non-zero bins, at
+$k=2$ and $k=N-2$ (Exercise 5). In the Scilab part, the main practical point was
+indexing: Scilab vectors start at 1, so every DFT index $k$ or time index $n$ must be
+shifted by one, and circular indices are computed with \texttt{modulo(n - m + N, N) + 1}.
+
+The convolution exercises highlighted the difference between circular and linear
+convolution. Multiplying DFTs always produces a circular convolution; it equals the
+linear convolution only when the DFT length is at least $L+M-1$. If the length is too
+short, the tail of the result wraps around and corrupts the first samples (Method 2 in
+Exercise 8). Choosing the DFT length also affects speed: a prime length such as 251
+is very slow, while a slightly longer power-of-two length such as 256 is fast.
+
+In conclusion, the DFT computed with the FFT is an exact and efficient tool for
+spectral analysis and filtering, provided that the DFT length is chosen carefully to
+avoid aliasing and to allow a fast FFT.
+
+% ===============================================================
+\section{References}
+% ===============================================================
+\begin{enumerate}
+  \item J.~G.~Proakis and D.~G.~Manolakis, \emph{Digital Signal Processing: Principles,
+        Algorithms, and Applications}, 4th ed., Pearson Prentice Hall, 2007.
+        Chapter~7 (The Discrete Fourier Transform: Its Properties and Applications) and
+        Chapter~8 (Efficient Computation of the DFT: Fast Fourier Transform Algorithms).
+  \item Scilab Online Documentation, Signal Processing (\texttt{fft}, \texttt{ifft},
+        \texttt{conv}) and Graphics modules,\\
+        \url{https://help.scilab.org/}.
+\end{enumerate}
+
+\end{document}
